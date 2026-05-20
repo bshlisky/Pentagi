@@ -65,25 +65,63 @@ func templateValidatorString(regexpString string) validator.Func {
 	}
 }
 
+// commonWeakPasswords lists case-insensitive substrings that disqualify a
+// password outright regardless of complexity score. The match is substring-based
+// so "Password1!" still fails ("password" is contained). Keep this list small —
+// it is a defence-in-depth alongside complexity rules, not a full dictionary.
+var commonWeakPasswords = []string{
+	"password",
+	"passw0rd",
+	"qwerty",
+	"qwertyuiop",
+	"123456",
+	"12345678",
+	"123456789",
+	"1234567890",
+	"letmein",
+	"welcome",
+	"admin",
+	"administrator",
+	"monkey",
+	"dragon",
+	"iloveyou",
+}
+
 func strongPasswordValidatorString() validator.Func {
 	numberRegex := regexp.MustCompile("[0-9]")
 	alphaLRegex := regexp.MustCompile("[a-z]")
 	alphaURegex := regexp.MustCompile("[A-Z]")
-	specRegex := regexp.MustCompile("[!@#$&*]")
+	specRegex := regexp.MustCompile(`[!@#$&*()_\-+=\[\]{};:'",.<>/?\\|~` + "`" + `]`)
 	return func(fl validator.FieldLevel) bool {
 		field := fl.Field()
 
-		switch field.Kind() {
-		case reflect.String:
-			password := fl.Field().String()
-			return len(password) > 15 || (len(password) >= 8 &&
-				numberRegex.MatchString(password) &&
-				alphaLRegex.MatchString(password) &&
-				alphaURegex.MatchString(password) &&
-				specRegex.MatchString(password))
-		default:
+		if field.Kind() != reflect.String {
 			return false
 		}
+
+		password := field.String()
+
+		// Per project policy: 12+ characters with all four classes
+		// (uppercase, lowercase, digit, special) and no common weak fragment.
+		if len(password) < 12 {
+			return false
+		}
+
+		if !numberRegex.MatchString(password) ||
+			!alphaLRegex.MatchString(password) ||
+			!alphaURegex.MatchString(password) ||
+			!specRegex.MatchString(password) {
+			return false
+		}
+
+		lower := strings.ToLower(password)
+		for _, weak := range commonWeakPasswords {
+			if strings.Contains(lower, weak) {
+				return false
+			}
+		}
+
+		return true
 	}
 }
 

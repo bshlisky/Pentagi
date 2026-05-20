@@ -11,32 +11,52 @@ import { FormSubmitButton } from '@/components/ui/form-submit-button';
 import { Input } from '@/components/ui/input';
 import { api, type ApiErrorResponse, type ApiHttpError } from '@/lib/axios';
 
+// Mirrors backend/pkg/server/models/init.go:strongPasswordValidatorString.
+// Keep these two in sync — frontend rules are UX hints; backend is the gate.
+const COMMON_WEAK_PASSWORDS = [
+    'password',
+    'passw0rd',
+    'qwerty',
+    'qwertyuiop',
+    '123456',
+    '12345678',
+    '123456789',
+    '1234567890',
+    'letmein',
+    'welcome',
+    'admin',
+    'administrator',
+    'monkey',
+    'dragon',
+    'iloveyou',
+];
+
 const passwordChangeSchema = z
     .object({
         confirmPassword: z.string().min(1, { message: 'Confirm your password' }),
         currentPassword: z.string().min(1, { message: 'Current password is required' }),
         newPassword: z
             .string()
-            .min(8, { message: 'Password must be at least 8 characters' })
+            .min(12, { message: 'Password must be at least 12 characters' })
             .max(100, { message: 'Password must not exceed 100 characters' })
             .refine(
-                (password) => {
-                    if (password.length > 15) {
-                        return true;
-                    }
-
-                    return (
-                        password.length >= 8 &&
-                        /[0-9]/.test(password) &&
-                        /[a-z]/.test(password) &&
-                        /[A-Z]/.test(password) &&
-                        /[!@#$&*]/.test(password)
-                    );
-                },
+                (password) =>
+                    /[0-9]/.test(password) &&
+                    /[a-z]/.test(password) &&
+                    /[A-Z]/.test(password) &&
+                    /[!@#$&*()_\-+=[\]{};:'",.<>/?\\|~`]/.test(password),
                 {
                     message:
-                        'Password must be either longer than 15 characters, or at least 8 characters with a number, lowercase, uppercase, and special character (!@#$&*)',
+                        'Password must include at least 1 lowercase letter, 1 uppercase letter, 1 number, and 1 special character',
                 },
+            )
+            .refine(
+                (password) => {
+                    const lower = password.toLowerCase();
+
+                    return !COMMON_WEAK_PASSWORDS.some((weak) => lower.includes(weak));
+                },
+                { message: 'Password contains a commonly used weak fragment' },
             ),
     })
     .refine((data) => data.newPassword === data.confirmPassword, {
@@ -205,8 +225,8 @@ export function PasswordChangeForm({
                                 </div>
                             </FormControl>
                             <FormDescription className="text-xs">
-                                Must be 16+ characters, or 8+ with number, lowercase, uppercase, and special character
-                                (!@#$&*)
+                                At least 12 characters with a lowercase letter, an uppercase letter, a number, and a
+                                special character. Common weak passwords are not allowed.
                             </FormDescription>
                             <FormMessage />
                         </FormItem>

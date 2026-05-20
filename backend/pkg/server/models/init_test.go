@@ -22,15 +22,19 @@ func TestStrongPasswordValidator(t *testing.T) {
 		pw      string
 		wantErr bool
 	}{
-		{"long password over 15 chars", "abcdefghijklmnop", false},
-		{"exactly 16 chars", "abcdefghijklmnop", false},
-		{"8 chars with all requirements", "Pass1!ab", false},
-		{"short no special", "pass1", true},
-		{"7 chars with requirements", "Pa1!abc", true},
-		{"8 chars no number", "Pass!abc", true},
-		{"8 chars no uppercase", "pass1!ab", true},
-		{"8 chars no lowercase", "PASS1!AB", true},
-		{"8 chars no special", "Pass1abc", true},
+		{"12 chars with all requirements", "Strong1!abcde", false},
+		{"16 chars with all requirements", "VeryStrong1!abcd", false},
+		{"long password no complexity", "abcdefghijklmnop", true},
+		{"12 chars no number", "StrongPass!ab", true},
+		{"12 chars no uppercase", "strongpass1!ab", true},
+		{"12 chars no lowercase", "STRONGPASS1!AB", true},
+		{"12 chars no special", "StrongPass1ab", true},
+		{"11 chars with requirements", "Strong1!abc", true},
+		{"contains common weak fragment", "MyPassword1!", true},
+		{"contains qwerty", "Qwerty12345!Ab", true},
+		{"contains 123456", "Abcdef123456!", true},
+		{"contains admin", "AdminUser1!ab", true},
+		{"contains letmein", "LetMeIn1!abcd", true},
 		{"empty password", "", true},
 	}
 
